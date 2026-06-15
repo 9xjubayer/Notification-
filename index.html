@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Website Loader</title>
+    <link id="appIcon" rel="icon" href="" type="image/x-icon">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary:       #6366f1;
+            --primary-dark:  #4f46e5;
+            --primary-light: #818cf8;
+            --accent:        #22d3ee;
+            --success:       #10b981;
+            --danger:        #ef4444;
+            --danger-soft:   #fee2e2;
+            --bg:            #0f0f1a;
+            --surface:       #16162a;
+            --surface-2:     #1e1e38;
+            --border:        rgba(99,102,241,0.18);
+            --text:          #f1f5f9;
+            --text-muted:    #94a3b8;
+            --glow:          rgba(99,102,241,0.35);
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            color: var(--text);
+        }
+
+        .container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 24px;
+            background: var(--bg);
+        }
+
+        .overlay::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 60% 40% at 20% 30%, rgba(99,102,241,0.12) 0%, transparent 70%),
+                radial-gradient(ellipse 50% 50% at 80% 70%, rgba(34,211,238,0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        #loadingScreen { z-index: 10; }
+
+        .brand-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 40px;
+            opacity: 0.7;
+        }
+
+        .brand-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            animation: pulse-dot 1.6s ease-in-out infinite;
+        }
+
+        .brand-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        /* এডমিন প্যানেলের আইকন সাইজ */
+        .dynamic-app-icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 18px;
+            margin-bottom: 20px;
+            object-fit: cover;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            display: none;
+        }
+
+        .spinner-wrap {
+            position: relative;
+            width: 72px;
+            height: 72px;
+            margin-bottom: 28px;
+        }
+
+        .ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 3px solid transparent;
+        }
+
+        .ring-outer {
+            border-top-color: var(--primary);
+            border-right-color: var(--primary);
+            animation: spin 1.1s cubic-bezier(0.6,0.2,0.4,0.8) infinite;
+        }
+
+        .ring-inner {
+            inset: 10px;
+            border-bottom-color: var(--accent);
+            animation: spin 0.75s cubic-bezier(0.6,0.2,0.4,0.8) infinite reverse;
+        }
+
+        .ring-center {
+            position: absolute;
+            inset: 28px;
+            border-radius: 50%;
+            background: var(--primary);
+            box-shadow: 0 0 12px var(--glow);
+            animation: pulse-center 1.1s ease-in-out infinite alternate;
+        }
+
+        .loading-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 6px;
+            letter-spacing: -0.01em;
+        }
+
+        .loading-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 32px;
+        }
+
+        .progress-track {
+            width: 220px;
+            height: 4px;
+            background: var(--surface-2);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            border-radius: 99px;
+            animation: progress 15s linear forwards;
+        }
+
+        .progress-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        #errorScreen {
+            z-index: 9;
+            display: none;
+        }
+
+        .error-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 40px 36px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 24px 64px rgba(0,0,0,0.4), 0 0 0 1px var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .error-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--danger), #f97316);
+        }
+
+        .error-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            background: var(--danger-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 26px;
+        }
+
+        .error-card h3 {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .error-card p {
+            font-size: 14px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin-bottom: 24px;
+        }
+
+        .status-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        .chip {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 12px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+        }
+
+        .chip-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .chip-offline { background: rgba(239,68,68,0.12); color: #fca5a5; }
+        .chip-offline .chip-dot { background: var(--danger); }
+        .chip-timeout { background: rgba(251,146,60,0.12); color: #fdba74; }
+        .chip-timeout .chip-dot { background: #f97316; }
+
+        .btn-retry {
+            width: 100%;
+            padding: 13px 24px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            letter-spacing: 0.02em;
+            transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+            box-shadow: 0 4px 20px rgba(99,102,241,0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-retry:hover {
+            opacity: 0.92;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 28px rgba(99,102,241,0.45);
+        }
+
+        .btn-retry:active { transform: translateY(0); }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse-center {
+            from { transform: scale(0.85); opacity: 0.7; }
+            to   { transform: scale(1.1);  opacity: 1; }
+        }
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50%       { transform: scale(1.5); opacity: 1; }
+        }
+        @keyframes progress {
+            0%   { width: 0%; }
+            80%  { width: 88%; }
+            100% { width: 94%; }
+        }
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in { animation: fade-in 0.4s ease both; }
+
+        @media (max-width: 420px) {
+            .error-card { padding: 28px 20px; }
+        }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js"></script>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="loadingScreen" class="overlay">
+        <div class="brand-badge">
+            <div class="brand-dot"></div>
+            <span class="brand-label">Secure Connection</span>
+        </div>
+
+        <img id="displayAppIcon" class="dynamic-app-icon" src="" alt="App Icon">
+
+        <div class="spinner-wrap" id="defaultSpinner">
+            <div class="ring ring-outer"></div>
+            <div class="ring ring-inner"></div>
+            <div class="ring-center"></div>
+        </div>
+
+        <div class="loading-title">Loading, please wait…</div>
+        <div class="loading-sub">Establishing a secure connection</div>
+
+        <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-label">Connecting…</div>
+    </div>
+
+    <div id="errorScreen" class="overlay">
+        <div class="error-card fade-in">
+            <div class="error-icon" id="errorIcon">⚠️</div>
+            <h3 id="errorTitle">Connection Timed Out</h3>
+            <p id="errorText">Please check your network connection and try again.</p>
+
+            <div class="divider"></div>
+
+            <div class="status-row" id="statusRow"></div>
+
+            <button class="btn-retry" onclick="checkAndLoad()">
+                <span>↺</span> Try Again
+            </button>
+        </div>
+    </div>
+
+    <iframe id="myIframe"></iframe>
+</div>
+
+<script>
+    // আপনার ফায়ারবেস কনফিগারেশন
+    const firebaseConfig = {
+      apiKey: "AIzaSyD55y4721KDUOPJSrG7z0mScZ9zbn5lkKw",
+      authDomain: "final-fa963.firebaseapp.com",
+      databaseURL: "https://final-fa963-default-rtdb.firebaseio.com",
+      projectId: "final-fa963",
+      storageBucket: "final-fa963.firebasestorage.app",
+      messagingSenderId: "1005044589527",
+      appId: "1:1005044589527:web:58e1f90bf404fcb0d42192"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    
+    // ডিফল্ট ব্যাকআপ URL এবং ভেরিয়েবলসমূহ
+    let targetUrl = "https://profile-sigma-smoky.vercel.app"; 
+    let timeoutContainer;
+    const iframe         = document.getElementById('myIframe');
+    const loadingScreen  = document.getElementById('loadingScreen');
+    const errorScreen    = document.getElementById('errorScreen');
+    const errorTitle     = document.getElementById('errorTitle');
+    const errorText      = document.getElementById('errorText');
+    const errorIcon      = document.getElementById('errorIcon');
+    const statusRow      = document.getElementById('statusRow');
+    const progressFill   = document.getElementById('progressFill');
+    const appIconTag     = document.getElementById('appIcon');
+    const displayIcon    = document.getElementById('displayAppIcon');
+    const defaultSpinner = document.getElementById('defaultSpinner');
+
+    // এডমিন প্যানেল (Firebase) থেকে রিয়েল-টাইমে URL এবং আইকন ডাটা রিড করা
+    database.ref('appSettings').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if(data) {
+            // এডমিন প্যানেল থেকে নতুন URL সেট হলে সেটি আপডেট হবে
+            if(data.url) {
+                targetUrl = data.url;
+            }
+            // এডমিন প্যানেল থেকে নতুন আইকন সেট হলে সেটি আপডেট হবে
+            if(data.iconUrl) {
+                appIconTag.href = data.iconUrl;
+                displayIcon.src = data.iconUrl;
+                displayIcon.style.display = 'block';
+                defaultSpinner.style.marginBottom = '15px';
+            }
+            // ডাটাবেজে কোনো পরিবর্তন আসলেই অ্যাপ নতুনভাবে লোড হবে
+            checkAndLoad();
+        } else {
+            // প্রথমবার ডাটাবেজ খালি থাকলে ডিফল্ট ডাটা পুশ হবে
+            database.ref('appSettings').set({
+                url: targetUrl,
+                iconUrl: "https://cdn-icons-png.flaticon.com/512/3247/3247306.png"
+            });
+        }
+    });
+
+    // ইন-অ্যাপ নোটিফিকেশন লিসেনার (যদি মেসেজিং ব্রাউজারে সাপোর্টেড থাকে)
+    try {
+        if (firebase.messaging.isSupported()) {
+            const messaging = firebase.messaging();
+            Notification.requestPermission().then((perm) => {
+                if (perm === 'granted') {
+                    messaging.getToken().then((token) => {
+                        if (token) {
+                            database.ref('tokens/' + token.substring(0, 20)).set({ token: token });
+                        }
+                    });
+                }
+            });
+            messaging.onMessage((payload) => {
+                alert(`${payload.notification.title}\n\n${payload.notification.body}`);
+            });
+        }
+    } catch (e) { console.log(e); }
+
+    function resetProgress() {
+        progressFill.style.animation = 'none';
+        progressFill.offsetHeight;
+        progressFill.style.animation = '';
+    }
+
+    function showError(title, message, type = 'timeout') {
+        loadingScreen.style.display = 'none';
+        errorTitle.innerText = title;
+        errorText.innerText  = message;
+
+        if (type === 'offline') {
+            errorIcon.innerText = '📡';
+            statusRow.innerHTML = `<div class="chip chip-offline"><div class="chip-dot"></div> No Internet</div>`;
+        } else {
+            errorIcon.innerText = '⏱️';
+            statusRow.innerHTML = `<div class="chip chip-timeout"><div class="chip-dot"></div> Request Timed Out</div>`;
+        }
+
+        errorScreen.style.display = 'flex';
+        const card = errorScreen.querySelector('.error-card');
+        card.classList.remove('fade-in');
+        card.offsetHeight;
+        card.classList.add('fade-in');
+    }
+
+    function checkAndLoad() {
+        clearTimeout(timeoutContainer);
+        iframe.style.display        = 'none';
+        errorScreen.style.display   = 'none';
+        loadingScreen.style.display = 'flex';
+        resetProgress();
+
+        if (!navigator.onLine) {
+            showError("No Internet Connection", "Please enable your internet connection and try again.", 'offline');
+            return;
+        }
+
+        // iframe এ এডমিন প্যানেল থেকে আসা নতুন URL লোড হচ্ছে
+        iframe.src = targetUrl;
+
+        iframe.onload = function () {
+            clearTimeout(timeoutContainer);
+            loadingScreen.style.display = 'none';
+            iframe.style.display        = 'block';
+        };
+
+        timeoutContainer = setTimeout(function () {
+            iframe.src = "";
+            showError("Connection Timed Out", "The page took too long to load. Please check your network and try again.", 'timeout');
+        }, 15000);
+    }
+
+    window.onload = checkAndLoad;
+
+    window.addEventListener('offline', function () {
+        iframe.src = "";
+        clearTimeout(timeoutContainer);
+        showError("Internet Disconnected", "Your internet connection was lost. Please reconnect and try again.", 'offline');
+    });
+</script>
+
+</body>
+</html>
